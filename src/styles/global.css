@@ -1,13 +1,19 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter+Tight:ital,wght@0,100..900;1,100..900&family=Saira:ital,wght@0,100..900;1,100..900&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Inter+Tight:ital,wght@0,100..900;1,100..900&family=Saira:ital,wght@0,100..900;1,100..900&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap");
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: "Inter Tight Fallback";
+  src: local("Arial"), local("Roboto"), local("Segoe UI");
+  size-adjust: 91%;
+  ascent-override: 106%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+}
+
 @layer base {
   :root {
-    --font-sans: "Inter Tight", "Saira", "Roboto", sans-serif;
+    --font-sans: "Inter Tight Variable", "Inter Tight", "Inter Tight Fallback", sans-serif;
     --font-mono: "Space Mono", "Fira Code", "Courier New", monospace;
 
     --background: 0 0% 100%;
@@ -154,8 +160,7 @@ body {
 
 .animate {
   @apply opacity-0 translate-y-2;
-  @apply transition-opacity duration-500 ease-out;
-  @apply transition-transform duration-500 ease-out;
+  @apply transition-[opacity,transform] duration-500 ease-out;
 }
 
 .animate.show {

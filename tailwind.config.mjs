@@ -10,8 +10,14 @@ export default {
   	extend: {
   		fontFamily: {
   			sans: [
-  				'Inter',
+  				'"Inter Tight Variable"',
+  				'"Inter Tight"',
+  				'"Inter Tight Fallback"',
                     ...defaultTheme.fontFamily.sans
+                ],
+  			mono: [
+  				'"Space Mono"',
+                    ...defaultTheme.fontFamily.mono
                 ],
   			serif: [
   				'Lora',
