@@ -21,6 +21,7 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 <!-- Global Metadata -->
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
+<link rel="icon" type="image/svg+xml" href="/favicon-light.svg" />
 <link
   rel="icon"
   type="image/svg+xml"
@@ -33,7 +34,6 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
   href="/favicon-light.svg"
   media="(prefers-color-scheme: light)"
 />
-<link rel="icon" type="image/x-icon" href="/favicon-light.svg" />
 <meta name="generator" content={Astro.generator} />
 
 <!-- Apply theme synchronously before first paint to prevent light/dark flash -->
