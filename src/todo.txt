@@ -1,3 +1,5 @@
 why cant I render the image and change its fit withing the parent height? the image overflows for some reason and the object fit is not effective
 
 the onload fade in animatino makes my website feel slow on load but I like the effect. is there anyway to speed it up and make it near instant? 
+
+Feature: Support Markdown/MDX body content in the Collaborate FAQ accordion (src/pages/_components/Collaborate.astro) so answers can use bold, italic, links, lists, and build-time dynamic values (e.g. website.email, socialLinks) without SSR or hardcoded CSS. Approach: author FAQ items in MDX using @astrojs/mdx + an <AccordionItem> wrapper, and style .ac-panel content using @tailwindcss/typography (prose prose-sm dark:prose-invert max-w-none) on an inner padded wrapper so accordion-js measures height cleanly without scoped-CSS/:global hacks.
