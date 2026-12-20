@@ -1,0 +1,117 @@
+---
+import { Volume2 } from "lucide-astro";
+import { twMerge } from "tailwind-merge";
+
+type Props = {
+  src?: string;
+  name?: string;
+  class?: string;
+  iconClass?: string;
+};
+
+const {
+  src = "/audio/name-pronunciation-enhanced.m4a",
+  name = "Oghenetefa Okotete",
+  class: className,
+  iconClass = "size-4",
+} = Astro.props;
+---
+
+<button
+  type="button"
+  data-pronunciation-btn
+  data-src={src}
+  data-name={name}
+  data-playing="false"
+  aria-label={`Play pronunciation of ${name}`}
+  aria-pressed="false"
+  title={`Listen to how ${name} is pronounced`}
+  class={twMerge(
+    "inline-flex items-center justify-center rounded-full p-1 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/70 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-800/80 data-[playing=true]:text-blue-600 dark:data-[playing=true]:text-blue-400 data-[playing=true]:bg-blue-500/10 dark:data-[playing=true]:bg-blue-400/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer align-middle",
+    className,
+  )}
+>
+  <Volume2 class={iconClass} aria-hidden="true" />
+</button>
+
+<script>
+  const INIT_KEY = "__pronunciationBtnInit";
+  const win = window as unknown as Record<string, boolean | undefined>;
+
+  if (!win[INIT_KEY]) {
+    win[INIT_KEY] = true;
+
+    const audioCache: Map<string, HTMLAudioElement> = new Map();
+    let activeAudio: HTMLAudioElement | null = null;
+    let activeBtn: HTMLButtonElement | null = null;
+
+    const resetBtn = (btn: HTMLButtonElement) => {
+      btn.dataset.playing = "false";
+      btn.setAttribute("aria-pressed", "false");
+      btn.setAttribute(
+        "aria-label",
+        `Play pronunciation of ${btn.dataset.name || "name"}`,
+      );
+    };
+
+    const stopActive = () => {
+      if (activeAudio) {
+        activeAudio.pause();
+        activeAudio.currentTime = 0;
+        activeAudio = null;
+      }
+      if (activeBtn) {
+        resetBtn(activeBtn);
+        activeBtn = null;
+      }
+    };
+
+    document.addEventListener("click", (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+
+      const btn = target.closest("[data-pronunciation-btn]");
+      if (!(btn instanceof HTMLButtonElement)) return;
+
+      const src = btn.dataset.src;
+      if (!src) return;
+
+      if (activeBtn === btn) {
+        stopActive();
+        return;
+      }
+
+      stopActive();
+
+      let audio = audioCache.get(src);
+      if (!audio) {
+        audio = new Audio(src);
+        audio.preload = "none";
+        audioCache.set(src, audio);
+      }
+
+      const handleFinish = () => {
+        if (activeBtn === btn) {
+          activeAudio = null;
+          resetBtn(btn);
+          activeBtn = null;
+        }
+      };
+
+      audio.onended = handleFinish;
+      audio.onerror = handleFinish;
+
+      audio.currentTime = 0;
+      activeAudio = audio;
+      activeBtn = btn;
+      btn.dataset.playing = "true";
+      btn.setAttribute("aria-pressed", "true");
+      btn.setAttribute(
+        "aria-label",
+        `Stop pronunciation of ${btn.dataset.name || "name"}`,
+      );
+
+      audio.play().catch(handleFinish);
+    });
+  }
+</script>

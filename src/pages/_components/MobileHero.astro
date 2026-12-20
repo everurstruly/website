@@ -4,6 +4,7 @@ import { person } from "../index.astro";
 import MainContainer from "./MainContainer.astro";
 import headshotYouth from "../../assets/me/headshot-youth.jpg";
 import headshotRebel from "../../assets/me/headshot-rebel.jpg";
+import PronunciationButton from "./PronunciationButton.astro";
 ---
 
 <section class="pt-14 pb-2 lg:hidden">
@@ -12,7 +13,15 @@ import headshotRebel from "../../assets/me/headshot-rebel.jpg";
       <p class="w-fit text-xs font-extrabold uppercase mt-1.5">My name is</p>
       <h1 class="uppercase text-4xl font-bold leading-[1.1]">
         {person.firstName}
-        <br />{person.lastName}
+        <br />
+        <span class="relative inline-block">
+          {person.lastName}
+          <PronunciationButton
+            class="absolute left-full top-1/2 -translate-y-1/2 ml-1.5 p-1.5"
+            iconClass="size-5"
+            name={`${person.firstName} ${person.lastName}`}
+          />
+        </span>
       </h1>
       {
         person?.title && (
