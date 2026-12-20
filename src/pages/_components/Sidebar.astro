@@ -1,7 +1,9 @@
 ---
+import { Image } from "astro:assets";
 import { Linkedin, Mail, Github } from "lucide-astro";
 import { website, socialLinks } from "@pages/seo";
 import { desktopNavMenuList, person } from "@pages/index.astro";
+import headshotRebel from "../../assets/me/headshot-rebel.jpg";
 
 type Props = {
   class?: string;
@@ -15,10 +17,15 @@ const props = Astro.props;
     id="sidebar-bg"
     class="absolute -z-10 inset-0 pointer-events-none overflow-hidden"
   >
-    <img
+    <Image
       id="sidebar-bg-photo"
-      src="/me/headshot-rebel.jpg"
+      src={headshotRebel}
       alt="background ghost"
+      width={480}
+      format="webp"
+      quality={80}
+      loading="lazy"
+      decoding="async"
       class="size-full object-cover object-center pointer-events-none"
     />
 
@@ -61,7 +68,10 @@ const props = Astro.props;
       }
     </nav>
 
-    <footer class="pb-10 px-8 flex gap-4 text-sm reveal-opacity">
+    <footer
+      class="pb-10 px-8 flex gap-4 text-sm reveal-fade"
+      style="--reveal-delay: 100ms;"
+    >
       <a
         class="px-1.5 py-3 hover:underline group"
         href={`mailto:${website.email}`}
@@ -97,53 +107,6 @@ const props = Astro.props;
 </aside>
 
 <style>
-  .text-sideways {
-    writing-mode: vertical-rl;
-    text-orientation: mixed;
-    transform: rotate(180deg);
-  }
-
-  .text-sideways.bottom-rtl {
-    writing-mode: vertical-rl;
-  }
-  .text-sideways.bottom-ltr {
-    writing-mode: vertical-lr;
-  }
-
-  /* Option A — quick: gradient + image (works, but background-image swap doesn't smoothly crossfade) */
-  .tile-grid {
-    background-image:
-      linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5)),
-      url("/me/headshot-rebel.jpg");
-    background-repeat: repeat;
-    background-position: center;
-    background-size: 40px 40px;
-    transition: background-size 0.5s ease-in-out;
-  }
-  .tile-grid:hover {
-    background-size: 120px 120px;
-  }
-
-  /* Option B — recommended: use a pseudo-element overlay and transition its opacity */
-  .tile-grid {
-    position: relative;
-    background-image: url("/me/headshot-rebel.jpg");
-    background-repeat: repeat;
-    background-position: center;
-    background-size: 40px 40px;
-    overflow: hidden;
-    transition: background-size 0.5s ease-in-out;
-  }
-  .tile-grid::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.5); /* tint color */
-    pointer-events: none;
-    transition: opacity 0.35s ease;
-    opacity: 1; /* tinted by default */
-  }
-
   #sidebar-bg {
     /* control sidebar layer transitions explicitly to ensure instant show and fast fade-out */
     --transition-duration: 200ms; /* default fade-out duration */
@@ -185,8 +148,13 @@ const props = Astro.props;
 </style>
 
 <script>
-  import { PowerGlitch } from "powerglitch";
   import type { PowerGlitchOptions } from "powerglitch";
+
+  let powerGlitchPromise: Promise<
+    typeof import("powerglitch")["PowerGlitch"]
+  > | null = null;
+  const loadPowerGlitch = () =>
+    (powerGlitchPromise ??= import("powerglitch").then((m) => m.PowerGlitch));
 
   const jumpscareGlitchOptions: PowerGlitchOptions = {
     playMode: "manual",
@@ -214,6 +182,8 @@ const props = Astro.props;
   };
 
   document.addEventListener("DOMContentLoaded", () => {
+    if (!window.matchMedia("(min-width: 1024px)").matches) return;
+
     const jumpscareCanvasEl = document.getElementById("sidebar-bg");
     const jumpscarePhotoEl = document.getElementById("sidebar-bg-photo");
     const jumpscareTriggersEl = document.querySelectorAll(".mastermind_jumpscare");
@@ -247,7 +217,9 @@ const props = Astro.props;
       return Number.isFinite(n) ? n : null;
     }
 
-    function startGlitchCycle(options: PowerGlitchOptions) {
+    async function startGlitchCycle(options: PowerGlitchOptions) {
+      const PowerGlitch = await loadPowerGlitch();
+
       // read durations from CSS variables on the container so CSS is the source-of-truth
       const computed = getComputedStyle(jumpscareCanvasEl!);
       const cssGlitch = parseCssTimeMs(

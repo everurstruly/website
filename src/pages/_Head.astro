@@ -3,12 +3,9 @@ import "../styles/global.css";
 import "@fontsource-variable/inter-tight";
 import "@fontsource/space-mono/latin-400.css";
 import "@fontsource/space-mono/latin-700.css";
-import "@fontsource/lora/400.css";
-import "@fontsource/lora/600.css";
 import interTightLatin from "@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2";
 import spaceMono400 from "@fontsource/space-mono/files/space-mono-latin-400-normal.woff2";
 
-import { ClientRouter } from "astro:transitions";
 import { website } from "./seo";
 
 interface Props {
@@ -38,6 +35,32 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 />
 <link rel="icon" type="image/x-icon" href="/favicon-light.svg" />
 <meta name="generator" content={Astro.generator} />
+
+<!-- Apply theme synchronously before first paint to prevent light/dark flash -->
+<script is:inline>
+  (() => {
+    const root = document.documentElement;
+    const savedTheme = localStorage.getItem("data-theme");
+    const savedSource = localStorage.getItem("data-theme-source");
+    let source = "browser";
+    let theme;
+
+    if (savedSource === "user" && (savedTheme === "dark" || savedTheme === "light")) {
+      source = "user";
+      theme = savedTheme;
+    } else {
+      theme = window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light";
+      localStorage.setItem("data-theme-source", "browser");
+      localStorage.setItem("data-theme", theme);
+    }
+
+    root.classList.toggle("dark", theme === "dark");
+    root.setAttribute("data-theme", theme);
+    root.setAttribute("data-theme-source", source);
+  })();
+</script>
 
 <!-- Font preloads -->
 <link
@@ -78,8 +101,6 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 <meta property="twitter:description" content={description} />
 <meta property="twitter:image" content={new URL(ogImage, Astro.url)} />
 
-<ClientRouter />
-
 <!-- RSS Link -->
 <link
   rel="alternate"
@@ -88,28 +109,12 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
   href={new URL("rss.xml", Astro.site)}
 />
 
-<script>
-  import type { TransitionBeforeSwapEvent } from "astro:transitions/client";
-  document.addEventListener("astro:before-swap", (e) =>
-    [
-      ...(e as TransitionBeforeSwapEvent).newDocument.head.querySelectorAll(
-        // prettier-ignore
-        "link[as=\"font\"]",
-      ),
-    ].forEach((link) => link.remove()),
-  );
-</script>
-
 <script is:inline>
   function doRevealAnimation() {
     const animateElements = document.querySelectorAll(".animate");
     const revealElementsViaOpacity = document.querySelectorAll(".reveal-opacity");
 
-    console.log("animateEls: ", animateElements);
-
     animateElements.forEach((element, index) => {
-      console.log("animating", element, "at", index);
-
       setTimeout(() => {
         element.classList.add("show");
       }, index * 50);
@@ -152,5 +157,4 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
   }
 
   document.addEventListener("DOMContentLoaded", () => init());
-  document.addEventListener("astro:after-swap", () => init());
 </script>

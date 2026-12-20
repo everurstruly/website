@@ -207,13 +207,22 @@ import { website } from "../seo";
 </style>
 
 <script>
-  import Accordion from "accordion-js";
   import "accordion-js/dist/accordion.min.css";
 
-  new Accordion("#collaboration-faq", {
-    duration: 300,
-    showMultiple: false,
-    collapse: true,
-    openOnInit: [0],
-  });
+  const initAccordion = () => {
+    import("accordion-js").then(({ default: Accordion }) => {
+      new Accordion("#collaboration-faq", {
+        duration: 300,
+        showMultiple: false,
+        collapse: true,
+        openOnInit: [0],
+      });
+    });
+  };
+
+  if ("requestIdleCallback" in window) {
+    window.requestIdleCallback(initAccordion);
+  } else {
+    setTimeout(initAccordion, 1);
+  }
 </script>

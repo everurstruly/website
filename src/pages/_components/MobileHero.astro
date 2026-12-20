@@ -1,6 +1,9 @@
 ---
+import { Image } from "astro:assets";
 import { person } from "../index.astro";
 import MainContainer from "./MainContainer.astro";
+import headshotYouth from "../../assets/me/headshot-youth.jpg";
+import headshotRebel from "../../assets/me/headshot-rebel.jpg";
 ---
 
 <section class="pt-14 pb-2 lg:hidden">
@@ -27,21 +30,27 @@ import MainContainer from "./MainContainer.astro";
           id="headshot-wrap"
           class="size-full overflow-hidden rounded-xl relative"
         >
-          <img
+          <Image
             id="expectedHeadshot"
-            src="/me/headshot-youth.jpg"
+            src={headshotYouth}
             alt="$whoami"
-            width="50"
-            height="50"
+            width={480}
+            format="webp"
+            quality={80}
+            loading="lazy"
+            decoding="async"
             class="size-full object-cover block object-center"
           />
 
-          <img
+          <Image
             id="ghostHeadshot"
-            src="/me/headshot-rebel.jpg"
+            src={headshotRebel}
             alt="ghost"
-            width="50"
-            height="50"
+            width={480}
+            format="webp"
+            quality={80}
+            loading="eager"
+            decoding="async"
             class="size-full object-cover absolute inset-0"
             style="opacity:1; transition: opacity 600ms ease-in-out;"
           />
@@ -62,8 +71,13 @@ import MainContainer from "./MainContainer.astro";
 </style>
 
 <script>
-  import { PowerGlitch } from "powerglitch";
   import type { PowerGlitchOptions } from "powerglitch";
+
+  let powerGlitchPromise: Promise<
+    typeof import("powerglitch")["PowerGlitch"]
+  > | null = null;
+  const loadPowerGlitch = () =>
+    (powerGlitchPromise ??= import("powerglitch").then((m) => m.PowerGlitch));
 
   const effectDelayMs = 2000;
   const glitchOptions: PowerGlitchOptions = {
@@ -95,7 +109,11 @@ import MainContainer from "./MainContainer.astro";
     pulse: false,
   };
 
-  const glitchOptionsLongedByMs = (delay: number, options: PowerGlitchOptions) => {
+  const glitchOptionsLongedByMs = (
+    PowerGlitch: typeof import("powerglitch")["PowerGlitch"],
+    delay: number,
+    options: PowerGlitchOptions,
+  ) => {
     const defaultGlitch = PowerGlitch.getDefaultOptions();
     const glitch = {
       ...options,
@@ -110,6 +128,8 @@ import MainContainer from "./MainContainer.astro";
   };
 
   document.addEventListener("DOMContentLoaded", () => {
+    if (window.matchMedia("(min-width: 1024px)").matches) return;
+
     const ghost = document.getElementById("ghostHeadshot");
     const expected = document.getElementById("expectedHeadshot");
     const wrap = document.getElementById("headshot-wrap");
@@ -128,12 +148,17 @@ import MainContainer from "./MainContainer.astro";
     ghost.style.transitionDuration = "0ms";
     const expectedRemainInViewDurationMs = 1000;
 
-    const triggerJumpScare = () => {
+    const triggerJumpScare = async () => {
       try {
+        const PowerGlitch = await loadPowerGlitch();
         PowerGlitch.glitch("#ghostHeadshot", glitchOptions);
         PowerGlitch.glitch(
           "#expectedHeadshot",
-          glitchOptionsLongedByMs(expectedRemainInViewDurationMs, glitchOptions),
+          glitchOptionsLongedByMs(
+            PowerGlitch,
+            expectedRemainInViewDurationMs,
+            glitchOptions,
+          ),
         );
       } catch (e) {
         console.warn("PowerGlitch failed:", e);

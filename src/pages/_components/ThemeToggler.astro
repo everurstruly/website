@@ -84,15 +84,14 @@
     stroke: dodgerblue;
   }
 
-  .disable-transitions *,
-  .disable-transitions *::before,
-  .disable-transitions *::after {
+  :global(.disable-transitions) *,
+  :global(.disable-transitions) *::before,
+  :global(.disable-transitions) *::after {
     transition: none !important;
   }
 </style>
 
 <script>
-  const defaultTheme = "light";
   const themeTransitionClass = "disable-transitions";
   const themeCoverageRootEl = document.documentElement;
   const themeCoverageDataAttribute = "data-theme";
@@ -128,33 +127,6 @@
     },
   };
 
-  type Theme = keyof typeof applyTheme;
-
-  function loadTheme() {
-    const savedTheme = localStorage.getItem(themeCoverageDataAttribute);
-    const savedThemeSource = localStorage.getItem(themeSourceDataAttribute);
-
-    if (savedThemeSource !== "user" || !savedThemeSource) {
-      const desiredDeviceTheme = window.matchMedia("(prefers-color-scheme: dark)")
-        .matches
-        ? "dark"
-        : "light";
-
-      registerThemeSource("browser");
-      applyTheme[desiredDeviceTheme]();
-      return;
-    }
-
-    if (savedThemeSource === "user") {
-      registerThemeSource("user");
-      if (Object.keys(applyTheme).includes(savedTheme || "")) {
-        applyTheme[savedTheme as Theme]();
-      } else {
-        applyTheme[defaultTheme]();
-      }
-    }
-  }
-
   let switchesActivated = false;
   const activateSwitches = () => {
     if (switchesActivated) return;
@@ -172,25 +144,31 @@
       applyTheme.dark();
     });
 
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
     const browserThemeButton = document.getElementById("browser-theme-button");
     browserThemeButton?.addEventListener("click", () => {
       registerThemeSource("browser");
-      const theme = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      if (theme) {
+      if (mediaQuery.matches) {
         applyTheme.dark();
       } else {
         applyTheme.light();
       }
     });
+
+    mediaQuery.addEventListener("change", (event) => {
+      if (
+        themeCoverageRootEl.getAttribute(themeSourceDataAttribute) === "browser"
+      ) {
+        if (event.matches) {
+          applyTheme.dark();
+        } else {
+          applyTheme.light();
+        }
+      }
+    });
   };
 
   document.addEventListener("DOMContentLoaded", () => {
-    loadTheme();
-    activateSwitches();
-  });
-
-  document.addEventListener("astro:after-swap", () => {
-    loadTheme();
     activateSwitches();
   });
 </script>

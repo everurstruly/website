@@ -93,22 +93,8 @@ body {
 }
 
 html {
-  --pageTexturedBackgroundImageUrlOnLightMode: url("/background/bg-grain-texture-on-light-canvas.png");
-  --pageTexturedBackgroundImageUrlOnDarkMode: url("/background/bg-grain-texture-on-dark-canvas.png");
-
   overflow-y: scroll;
-  smooth-scroll: auto;
   scroll-behavior: smooth;
-
-  --pageTexturedBackgroundImageUrl: var(
-    --pageTexturedBackgroundImageUrlOnLightMode
-  );
-}
-
-html.dark {
-  --pageTexturedBackgroundImageUrl: var(
-    --pageTexturedBackgroundImageUrlOnDarkMode
-  );
 }
 
 html #back-to-top {
@@ -142,13 +128,6 @@ body {
   }
 }
 
-.page-section-textured-bg,
-/* :where(main),
-:where(main > section) { */ {
-  @apply bg-white dark:bg-zinc-900;
-  background-image: var(--pageTexturedBackgroundImageUrl);
-}
-
 .reveal-opacity {
   @apply opacity-0;
   @apply transition-opacity duration-500 ease-out;
@@ -165,4 +144,41 @@ body {
 
 .animate.show {
   @apply opacity-100 translate-y-0;
+}
+
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes reveal-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.reveal-up {
+  animation: reveal-up 600ms ease-out both;
+  animation-delay: var(--reveal-delay, 0ms);
+}
+
+.reveal-fade {
+  animation: reveal-fade 600ms ease-out both;
+  animation-delay: var(--reveal-delay, 0ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-up,
+  .reveal-fade {
+    animation: none;
+  }
 }
