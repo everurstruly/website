@@ -1,5 +1,5 @@
 ---
-import { ExternalLink, Github, Linkedin, MessageCircleMore } from "lucide-astro";
+import { ExternalLink, Github, Linkedin, Send } from "lucide-astro";
 import { socialLinks } from "../seo";
 import { person } from "../index.astro";
 ---
@@ -17,9 +17,9 @@ import { person } from "../index.astro";
     <div class="flex gap-x-4 sm:gap-x-6 items-center min-[420px]:justify-center">
       {
         [
-          { Icon: Github, href: socialLinks.github.href },
-          { Icon: Linkedin, href: socialLinks.linkedin.href },
-          { Icon: MessageCircleMore, href: socialLinks.whatsapp.href },
+          { Icon: Github, href: socialLinks.github.href, title: "GitHub" },
+          { Icon: Linkedin, href: socialLinks.linkedin.href, title: "LinkedIn" },
+          { Icon: Send, href: socialLinks.whatsapp.href, title: "WhatsApp" },
         ].map((item) => {
           return (
             <a
@@ -27,7 +27,7 @@ import { person } from "../index.astro";
               href={item.href}
               target="_blank"
               rel="noopener noreferrer"
-              title={item.href.replace("https://", "").split(".")[0]}
+              title={item.title}
               aria-label={`Connect with me via: ${item.href}`}
             >
               <item.Icon class="size-5 stroke-zinc-700 dark:stroke-zinc-400" />
