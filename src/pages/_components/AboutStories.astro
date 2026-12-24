@@ -474,6 +474,9 @@ const iconMap: Record<StoryCoverIcon, typeof MessagesSquare> = {
     setVolume(volume: number): void;
   };
   type SoundCloudApi = { Widget: (frame: HTMLIFrameElement) => SoundCloudWidget };
+  interface DataSaverNavigator extends Navigator {
+    connection?: { saveData?: boolean };
+  }
   type MusicPlayer = {
     frame: HTMLIFrameElement;
     setAudible: (audible: boolean, fadeSeconds: number) => void;
@@ -696,25 +699,46 @@ const iconMap: Record<StoryCoverIcon, typeof MessagesSquare> = {
     }
 
     // Full screen photos and music are fetched before anyone taps a story, so they open without a wait
-    const preparedPhotos: HTMLImageElement[] = [];
+    const preparedPhotos: Map<string, HTMLImageElement> = new Map();
     let isPrepared = false;
+
+    function preparePhoto(url: string, priority: "low" | "auto"): void {
+      const prepared = preparedPhotos.get(url);
+      if (prepared) {
+        prepared.fetchPriority = priority;
+        return;
+      }
+      const photo = new Image();
+      photo.fetchPriority = priority;
+      photo.src = url;
+      photo.decode().catch(() => {
+        // The slide loads the photo itself if this fails
+      });
+      preparedPhotos.set(url, photo);
+    }
+
+    // Each story's first photo loads once the page is done; the rest wait for interest in the stories
+    function prepareFirstPhotos(): void {
+      if ((navigator as DataSaverNavigator).connection?.saveData) return;
+      stories.forEach((highlight) => {
+        const first = highlight.slides.find((slide) => slide.type === "photo");
+        if (first?.type === "photo") preparePhoto(first.image, "low");
+      });
+    }
 
     function prepareStories(): void {
       if (isPrepared) return;
       isPrepared = true;
       stories.forEach((highlight) => {
         highlight.slides.forEach((slide) => {
-          if (slide.type !== "photo") return;
-          const photo = new Image();
-          photo.src = slide.image;
-          photo.decode().catch(() => {
-            // The slide loads the photo itself if this fails
-          });
-          preparedPhotos.push(photo);
+          if (slide.type === "photo") preparePhoto(slide.image, "auto");
         });
         if (highlight.music) prepareMusic(highlight.music);
       });
     }
+
+    if (document.readyState === "complete") prepareFirstPhotos();
+    else window.addEventListener("load", prepareFirstPhotos, { once: true });
 
     ["pointerenter", "focus"].forEach((name) => {
       toggleBtn.addEventListener(name, prepareStories);
