@@ -264,8 +264,13 @@ const iconMap: Record<StoryCoverIcon, typeof MessagesSquare> = {
     color: #fff;
   }
 
+  /* Hidden without display: none, which would stop the music player inside from getting ready */
   .story-dialog:not([open]) {
-    display: none;
+    display: block;
+    position: fixed;
+    z-index: -1;
+    visibility: hidden;
+    pointer-events: none;
   }
 
   @keyframes story-sheet-in {
@@ -448,8 +453,10 @@ const iconMap: Record<StoryCoverIcon, typeof MessagesSquare> = {
 
   const MUSIC_VOLUME = 60; // SoundCloud volume, 0 to 100
   const MUSIC_FADE_STEP_MS = 50;
+  const MUSIC_SLIDE_SPEED = 2.5; // a 10 second photo lasts 4 seconds with sound on
   const MUSIC_CROSSFADE_S = 2;
   const MUSIC_PAUSE_FADE_S = 0.6;
+  const MUSIC_FADE_IN_S = 0.4; // short, so a tap for sound is answered right away
 
   const HOLD_DELAY_MS = 320;
   const EDGE_FAST_FORWARD_RATIO = 0.18;
@@ -474,7 +481,7 @@ const iconMap: Record<StoryCoverIcon, typeof MessagesSquare> = {
 
   let soundCloudApi: Promise<SoundCloudApi> | null = null;
 
-  // Fetched when a highlight with music opens, so other visitors never contact SoundCloud
+  // Fetched when the story tray opens, so other visitors never contact SoundCloud
   function loadSoundCloudApi(): Promise<SoundCloudApi> {
     soundCloudApi ??= new Promise((resolve, reject) => {
       const script = document.createElement("script");
@@ -494,6 +501,12 @@ const iconMap: Record<StoryCoverIcon, typeof MessagesSquare> = {
     return soundCloudApi;
   }
 
+  // iPhones and iPads ignore volume set by a page, so a silent play would be heard there
+  function canSetVolume(): boolean {
+    const isTouchMac = navigator.userAgent.includes("Mac") && navigator.maxTouchPoints > 1;
+    return !isTouchMac && !/iPhone|iPad|iPod/.test(navigator.userAgent);
+  }
+
   function createMusicPlayer(music: StoryMusic, onError: () => void): MusicPlayer {
     const frame = document.createElement("iframe");
     const params = new URLSearchParams({
@@ -502,7 +515,6 @@ const iconMap: Record<StoryCoverIcon, typeof MessagesSquare> = {
       show_comments: "false",
       color: "18181b",
     });
-    frame.src = `https://w.soundcloud.com/player/?${params}`;
     frame.title = `${music.title} on SoundCloud`;
     frame.allow = "autoplay; encrypted-media";
     frame.className = "absolute inset-0 size-full border-0 invert";
@@ -533,19 +545,28 @@ const iconMap: Record<StoryCoverIcon, typeof MessagesSquare> = {
 
     loadSoundCloudApi()
       .then((api) => {
+        // The player announces "ready" once, so it must not load before the script can listen
+        frame.src = `https://w.soundcloud.com/player/?${params}`;
         const player = api.Widget(frame);
         player.bind("ready", () => {
           widget = player;
           player.setVolume(0);
-          if (isAudible) fade(MUSIC_CROSSFADE_S);
+          if (isAudible) fade(MUSIC_FADE_IN_S);
+          // SoundCloud only downloads a song once it plays, so play it silently to have it waiting
+          else if (canSetVolume()) player.play();
         });
         player.bind("playProgress", () => {
           if (hasStarted) return;
           // Buffering can outlast the first fade, so begin it when sound actually arrives
           hasStarted = true;
+          if (!isAudible) {
+            player.pause();
+            player.seekTo(0);
+            return;
+          }
           volume = 0;
           player.setVolume(0);
-          fade(MUSIC_CROSSFADE_S);
+          fade(MUSIC_FADE_IN_S);
         });
         player.bind("finish", () => {
           player.seekTo(0);
@@ -674,7 +695,33 @@ const iconMap: Record<StoryCoverIcon, typeof MessagesSquare> = {
       toggleIcon!.classList.toggle("rotate-180", open);
     }
 
+    // Full screen photos and music are fetched before anyone taps a story, so they open without a wait
+    const preparedPhotos: HTMLImageElement[] = [];
+    let isPrepared = false;
+
+    function prepareStories(): void {
+      if (isPrepared) return;
+      isPrepared = true;
+      stories.forEach((highlight) => {
+        highlight.slides.forEach((slide) => {
+          if (slide.type !== "photo") return;
+          const photo = new Image();
+          photo.src = slide.image;
+          photo.decode().catch(() => {
+            // The slide loads the photo itself if this fails
+          });
+          preparedPhotos.push(photo);
+        });
+        if (highlight.music) prepareMusic(highlight.music);
+      });
+    }
+
+    ["pointerenter", "focus"].forEach((name) => {
+      toggleBtn.addEventListener(name, prepareStories);
+    });
+
     toggleBtn.addEventListener("click", () => {
+      prepareStories();
       setTrayOpen(!trayOpen);
     });
 
@@ -718,6 +765,19 @@ const iconMap: Record<StoryCoverIcon, typeof MessagesSquare> = {
       soundOffIcon!.classList.toggle("hidden", soundOn);
     }
 
+    function prepareMusic(music: StoryMusic): void {
+      if (musicPlayers.has(music.soundcloud)) return;
+      const player = createMusicPlayer(music, () => {
+        // Stories work without music; the next slide or tap tries again
+        player.frame.remove();
+        musicPlayers.delete(music.soundcloud);
+        soundOn = false;
+        syncSoundIcon();
+      });
+      musicPlayers.set(music.soundcloud, player);
+      musicDock!.appendChild(player.frame);
+    }
+
     function syncMusic(): void {
       const music = stories[activeHighlightIndex]?.music;
       soundBtn!.classList.toggle("hidden", !music);
@@ -729,21 +789,13 @@ const iconMap: Record<StoryCoverIcon, typeof MessagesSquare> = {
         soundOn && dialog!.open && !isPaused() && document.visibilityState === "visible";
       const playingUrl = canPlay ? music?.soundcloud : undefined;
 
-      if (music && dialog!.open && !musicPlayers.has(music.soundcloud)) {
-        const player = createMusicPlayer(music, () => {
-          // Stories work without music; the next slide or tap tries again
-          player.frame.remove();
-          musicPlayers.delete(music.soundcloud);
-          soundOn = false;
-          syncSoundIcon();
-        });
-        musicPlayers.set(music.soundcloud, player);
-        musicDock!.appendChild(player.frame);
-      }
+      if (music && dialog!.open) prepareMusic(music);
 
       musicPlayers.forEach((player, url) => {
         player.frame.classList.toggle("invisible", url !== music?.soundcloud || !soundOn);
-        player.setAudible(url === playingUrl, canPlay ? MUSIC_CROSSFADE_S : MUSIC_PAUSE_FADE_S);
+        const isAudible = url === playingUrl;
+        const fadeOut = canPlay ? MUSIC_CROSSFADE_S : MUSIC_PAUSE_FADE_S;
+        player.setAudible(isAudible, isAudible ? MUSIC_FADE_IN_S : fadeOut);
       });
     }
 
@@ -1218,7 +1270,9 @@ const iconMap: Record<StoryCoverIcon, typeof MessagesSquare> = {
         lastTimestamp = timestamp;
       } else if (document.visibilityState === "visible" && (fastForward || !isPaused())) {
         const delta = Math.max(0, timestamp - lastTimestamp);
-        const speed = fastForward ? FAST_FORWARD_MULTIPLIER : 1;
+        const hasMusicOn = soundOn && Boolean(stories[activeHighlightIndex].music);
+        const speed =
+          (fastForward ? FAST_FORWARD_MULTIPLIER : 1) * (hasMusicOn ? MUSIC_SLIDE_SPEED : 1);
         elapsedMs += delta * speed;
         if (elapsedMs >= durationMs) {
           const isLastSlide =
@@ -1259,11 +1313,7 @@ const iconMap: Record<StoryCoverIcon, typeof MessagesSquare> = {
       if (!highlight) return;
 
       highlight.slides.forEach((slide) => {
-        if (slide.type === "photo") {
-          const pre = new Image();
-          pre.referrerPolicy = "no-referrer";
-          pre.src = slide.image;
-        } else if (slide.type === "gallery") {
+        if (slide.type === "gallery") {
           slide.images.forEach((item) => {
             if (!item.src) return;
             const pre = new Image();

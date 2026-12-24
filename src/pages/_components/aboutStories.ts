@@ -89,7 +89,7 @@ export const aboutStories: StoryHighlight[] = [
     slides: [
       {
         type: "photo",
-        image: "/about/icebreakers/gaming.jpg",
+        image: "/about/icebreakers/gaming.webp",
         alt: "Two people holding controllers, playing a football game on the TV",
         question: "What can we do together for a start?",
         answer: "Go to a park with pets, play football or video games, or just chill in front of the TV with good food and little to no conversation.",
@@ -125,14 +125,14 @@ export const aboutStories: StoryHighlight[] = [
     slides: [
       {
         type: "photo",
-        image: "https://commons.wikimedia.org/wiki/Special:FilePath/Berlin_Filmtheater_am_Friedrichshain_asv2024-06_img6.jpg?width=900",
+        image: "/about/hobbies/cinema.webp",
         alt: "Cinema theater auditorium",
         question: "What do I watch?",
         answer: "Movies, shows, and sitcoms, mostly British, crime, thriller, drama, romcoms, or horror. I rarely watch series in order or finish them. No fantasy or cheesy romance.",
       },
       {
         type: "photo",
-        image: "https://commons.wikimedia.org/wiki/Special:FilePath/Vinyls_records.JPG?width=900",
+        image: "/about/hobbies/vinyl.webp",
         alt: "Colorful crate of vinyl records",
         question: "What kind of music do I listen to?",
         answer: "RnB, lofi, classical, EDM, Afro, rap, pop, and more I can't even remember. If it's in English, I'm probably listening to it.",
@@ -205,31 +205,31 @@ export const aboutStories: StoryHighlight[] = [
       // Drop any clips into public/about/bigfoot/ and add: { type: "video", src: "/about/bigfoot/clip.mp4", alt: "..." }
       {
         type: "photo",
-        image: "/about/bigfoot/blazer.jpg",
+        image: "/about/bigfoot/blazer.webp",
         fit: "contain",
         alt: "Oghenetefa Okotete in a navy blazer and a pink shirt",
       },
       {
         type: "photo",
-        image: "/about/bigfoot/office.jpg",
+        image: "/about/bigfoot/office.webp",
         fit: "contain",
         alt: "Oghenetefa Okotete in glasses, a striped shirt and a tie",
       },
       {
         type: "photo",
-        image: "/about/bigfoot/campus.jpg",
+        image: "/about/bigfoot/campus.webp",
         fit: "contain",
         alt: "Oghenetefa Okotete in a blazer, standing with a friend under a tree",
       },
       {
         type: "photo",
-        image: "/about/bigfoot/mirror.jpg",
+        image: "/about/bigfoot/mirror.webp",
         fit: "contain",
         alt: "Mirror photo of Oghenetefa Okotete wearing a backpack",
       },
       {
         type: "photo",
-        image: "/about/bigfoot/jacket.jpg",
+        image: "/about/bigfoot/jacket.webp",
         fit: "contain",
         alt: "Oghenetefa Okotete in a brown jacket, sitting by a window",
       },
