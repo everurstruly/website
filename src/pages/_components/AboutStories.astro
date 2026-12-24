@@ -1,0 +1,1562 @@
+---
+import {
+  Award,
+  Camera,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Coffee,
+  Compass,
+  Lightbulb,
+  MessagesSquare,
+  Pause,
+  Play,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-astro";
+import {
+  aboutStories,
+  DEFAULT_CARD_DURATION_MS,
+  DEFAULT_PHOTO_DURATION_MS,
+  type StoryCoverIcon,
+} from "./aboutStories";
+
+const serializedStories = JSON.stringify(aboutStories).replace(/</g, "\\u003c");
+
+const iconMap: Record<StoryCoverIcon, typeof MessagesSquare> = {
+  chat: MessagesSquare,
+  coffee: Coffee,
+  compass: Compass,
+  award: Award,
+  camera: Camera,
+  lightbulb: Lightbulb,
+};
+---
+
+<div
+  id="about-stories-root"
+  class="mt-8 w-full min-w-0"
+  data-default-photo-duration={DEFAULT_PHOTO_DURATION_MS}
+  data-default-card-duration={DEFAULT_CARD_DURATION_MS}
+>
+  <div id="about-stories-tray" class="story-tray w-full min-w-0" data-open="false" aria-hidden="true" inert>
+    <div class="min-w-0 overflow-hidden">
+      <div class="story-row w-full overflow-x-auto py-2">
+        <div
+          role="list"
+          aria-label="About me story highlights"
+          class="flex items-start gap-4 sm:gap-5 w-max min-[420px]:mx-auto"
+        >
+          {
+            aboutStories.map((highlight, index) => {
+              const Icon = iconMap[highlight.coverIcon];
+
+              return (
+                <div role="listitem" class="shrink-0">
+                  <button
+                    type="button"
+                    class="story-trigger group flex flex-col items-center gap-1.5 shrink-0 focus:outline-none"
+                    data-highlight-index={index}
+                    data-highlight-id={highlight.id}
+                    data-seen="false"
+                    aria-label={`Open ${highlight.label} story highlight`}
+                  >
+                    <span class="story-ring size-[68px] sm:size-[72px] rounded-[22px] p-[2.5px] transition-all duration-300 group-hover:scale-105 group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background">
+                      <span class="size-full rounded-[19.5px] bg-background p-[2.5px] block">
+                        <span class="story-cover-surface size-full rounded-[17px] overflow-hidden flex items-center justify-center bg-zinc-100 dark:bg-zinc-900">
+                          {highlight.coverImage && (
+                            <img
+                              src={highlight.coverImage}
+                              alt={highlight.coverAlt ?? highlight.label}
+                              class="size-full object-cover"
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          )}
+                          {/* Always rendered: the sheet header clones this icon */}
+                          <Icon
+                            class:list={["size-6 text-zinc-700 dark:text-zinc-200", { hidden: highlight.coverImage }]}
+                            aria-hidden="true"
+                          />
+                        </span>
+                      </span>
+                    </span>
+                    <span class="story-label text-xs font-medium text-zinc-800 dark:text-zinc-200 max-w-[5rem] truncate transition-colors">
+                      {highlight.label}
+                    </span>
+                  </button>
+                </div>
+              );
+            })
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <button
+    type="button"
+    id="about-stories-toggle"
+    aria-expanded="false"
+    aria-controls="about-stories-tray"
+    class="flex items-center justify-center px-0 gap-x-1.5 text-base min-[420px]:mx-auto w-fit text-blue-600 hover:underline underline-offset-4 mastermind_jumpscare"
+  >
+    <span id="about-stories-toggle-label">Read more about me</span>
+    <ChevronDown
+      id="about-stories-toggle-icon"
+      class="size-4 transition-transform duration-200"
+      aria-hidden="true"
+    />
+  </button>
+
+  <dialog
+    id="about-stories-modal"
+    class="story-dialog"
+    aria-modal="true"
+    aria-labelledby="story-header-title"
+  >
+    <div id="story-dialog-shell" class="size-full flex justify-end p-0">
+      <div
+        id="story-card"
+        class="story-sheet w-full sm:w-[460px] lg:w-[500px] h-dvh rounded-none overflow-hidden bg-zinc-950 text-white shadow-2xl relative select-none touch-none border-l border-white/15"
+      >
+        <canvas id="story-lava" class="story-lava absolute inset-0 size-full" aria-hidden="true"></canvas>
+        <div id="story-stage" class="absolute inset-0"></div>
+        <div id="story-music-dock" class="absolute inset-x-0 bottom-0 z-10 h-5 bg-black/70 invisible"></div>
+
+        <div class="relative z-10 p-4 pt-3.5 pb-10 bg-gradient-to-b from-black/85 via-black/50 to-transparent">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div
+                id="story-header-avatar"
+                class="relative size-10 shrink-0 grid place-content-center rounded-[11px] bg-white/10"
+                aria-hidden="true"
+              >
+                <svg id="story-progress-ring" class="absolute inset-0 size-full overflow-visible" viewBox="0 0 40 40" fill="none"></svg>
+                <span id="story-header-icon"></span>
+              </div>
+              <div class="min-w-0">
+                <p id="story-header-title" class="text-sm font-semibold leading-tight truncate"></p>
+                {/* The ring shows progress; the count is for screen readers */}
+                <span id="story-header-counter" class="sr-only"></span>
+                <p id="story-paused-badge" class="hidden mt-0.5 text-xs text-white/75">Paused</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                id="story-prev-btn"
+                class="grid size-8 rounded-full place-content-center text-white/85 hover:text-white hover:bg-white/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                aria-label="Previous story slide"
+              >
+                <ChevronLeft class="size-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                id="story-next-btn"
+                class="grid size-8 rounded-full place-content-center text-white/85 hover:text-white hover:bg-white/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                aria-label="Next story slide"
+              >
+                <ChevronRight class="size-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                id="story-sound-btn"
+                class="hidden size-8 rounded-full place-content-center text-white/90 hover:text-white hover:bg-white/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                aria-label="Play music"
+              >
+                <VolumeX id="story-icon-sound-off" class="size-4" aria-hidden="true" />
+                <Volume2 id="story-icon-sound-on" class="size-4 hidden" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                id="story-pause-btn"
+                class="size-8 rounded-full grid place-content-center text-white/90 hover:text-white hover:bg-white/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                aria-label="Pause story"
+                aria-pressed="false"
+              >
+                <Pause id="story-icon-pause" class="size-4" aria-hidden="true" />
+                <Play id="story-icon-play" class="size-4 hidden" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                id="story-close-btn"
+                class="size-8 rounded-full grid place-content-center text-white/90 hover:text-white hover:bg-white/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                aria-label="Close stories"
+              >
+                <X class="size-5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script
+    is:inline
+    type="application/json"
+    id="about-stories-data"
+    set:html={serializedStories}
+  />
+</div>
+
+<style>
+  .story-tray {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    margin-bottom: 0;
+    transition:
+      grid-template-rows 260ms ease,
+      opacity 220ms ease,
+      margin-bottom 260ms ease;
+  }
+
+  .story-tray[data-open="true"] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    margin-bottom: 1.5rem;
+  }
+
+  .story-row {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .story-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .story-trigger .story-ring {
+    background: linear-gradient(135deg, #2563eb 0%, #10b981 60%, #eab308 100%);
+  }
+
+  :global(.dark) .story-trigger .story-ring {
+    background: linear-gradient(135deg, #3b82f6 0%, #10b981 58%, #facc15 100%);
+  }
+
+  .story-trigger[data-seen="true"] .story-ring {
+    background: #d4d4d8;
+  }
+
+  :global(.dark) .story-trigger[data-seen="true"] .story-ring {
+    background: #3f3f46;
+  }
+
+  .story-trigger[data-seen="true"] .story-label {
+    color: hsl(var(--muted-foreground));
+  }
+
+  .story-dialog {
+    margin: 0;
+    inset: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    max-width: 100vw;
+    max-height: 100dvh;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    color: #fff;
+  }
+
+  .story-dialog:not([open]) {
+    display: none;
+  }
+
+  @keyframes story-sheet-in {
+    from {
+      transform: translateX(24px);
+      opacity: 0.92;
+    }
+    to {
+      transform: translateX(0);
+      opacity: 1;
+    }
+  }
+
+  .story-dialog[open] .story-sheet {
+    animation: story-sheet-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* Shows only where WebGL is unavailable */
+  .story-lava {
+    background:
+      radial-gradient(circle at 20% 80%, #14357e, transparent 45%),
+      radial-gradient(circle at 85% 25%, #0b6347, transparent 45%), #09090e;
+  }
+
+  .story-dialog::backdrop {
+    background: rgba(245, 245, 247, 0.55);
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+  }
+
+  :global(.dark) .story-dialog::backdrop {
+    background: rgba(10, 10, 12, 0.42);
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .story-tray {
+      transition: none;
+    }
+
+    .story-trigger .story-ring {
+      transition: none;
+    }
+
+    .story-trigger:hover .story-ring {
+      transform: none;
+    }
+
+    #about-stories-toggle-icon {
+      transition: none;
+    }
+
+    .story-dialog[open] .story-sheet {
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  import type { StoryAnswer, StoryHighlight, StoryLava, StoryMusic } from "./aboutStories";
+
+  // Squircle outline, clockwise from top centre, inside the 40x40 avatar viewBox
+  const RING_PATH =
+    "M20 1H29A10 10 0 0 1 39 11V29A10 10 0 0 1 29 39H11A10 10 0 0 1 1 29V11A10 10 0 0 1 11 1H20";
+  const RING_LENGTH = 100;
+  const RING_GAP = 5;
+
+  // Lava lamp: metaballs with film grain, drawn in a fragment shader
+  const LAVA_FRAME_MS = 33;
+  const LAVA_MAX_PIXEL_RATIO = 1.5;
+  const LAVA_TEMPO = 2.2; // scales the drift and the wobble
+  const LAVA_BLUE = [0.145, 0.388, 0.922];
+  const LAVA_GREEN = [0.063, 0.725, 0.506];
+  const LAVA_YELLOW = [0.918, 0.702, 0.031];
+  const LAVA_TEAL = [0.051, 0.58, 0.647];
+  const LAVA_AMBER = [0.851, 0.467, 0.024];
+
+  // x and dx are fractions of the width; y, dy and r are fractions of the height.
+  // speed is radians per second, before LAVA_TEMPO.
+  type LavaBlob = {
+    x: number; y: number; dx: number; dy: number; r: number; speed: number; phase: number; color: number[];
+  };
+  const LAVA_BLOB_COUNT = 7;
+  const LAVA_SCENES: Record<StoryLava, { circular: boolean; blobs: LavaBlob[] }> = {
+    // Classic lamp: scattered blobs rising and sinking past each other
+    lamp: {
+      circular: false,
+      blobs: [
+        { x: 0.22, y: 0.5, dx: 0.08, dy: 0.5, r: 0.15, speed: 0.045, phase: 1.2, color: LAVA_BLUE },
+        { x: 0.8, y: 0.5, dx: 0.08, dy: 0.5, r: 0.13, speed: 0.038, phase: 0.7, color: LAVA_GREEN },
+        { x: 0.55, y: 0.5, dx: 0.08, dy: 0.5, r: 0.1, speed: 0.05, phase: 4.3, color: LAVA_BLUE },
+        { x: 0.9, y: 0.5, dx: 0.06, dy: 0.5, r: 0.08, speed: 0.055, phase: 5.9, color: LAVA_YELLOW },
+        { x: 0.08, y: 0.5, dx: 0.06, dy: 0.5, r: 0.09, speed: 0.048, phase: 3.5, color: LAVA_GREEN },
+        { x: 0.58, y: 0.5, dx: 0.08, dy: 0.5, r: 0.07, speed: 0.06, phase: 1.0, color: LAVA_YELLOW },
+        { x: 0.4, y: 0.5, dx: 0.08, dy: 0.5, r: 0.07, speed: 0.055, phase: 5.0, color: LAVA_BLUE },
+      ],
+    },
+    // Two heavy bodies circling each other, with small ones caught between them
+    orbit: {
+      circular: true,
+      blobs: [
+        { x: 0.5, y: 0.46, dx: 0.42, dy: 0.3, r: 0.2, speed: 0.04, phase: 3.9, color: LAVA_TEAL },
+        { x: 0.5, y: 0.54, dx: 0.42, dy: 0.32, r: 0.18, speed: 0.04, phase: 0.8, color: LAVA_GREEN },
+        { x: 0.5, y: 0.5, dx: 0.3, dy: 0.2, r: 0.045, speed: 0.06, phase: 2.4, color: LAVA_BLUE },
+        { x: 0.5, y: 0.5, dx: 0.45, dy: 0.42, r: 0.05, speed: 0.05, phase: 5.4, color: LAVA_TEAL },
+        { x: 0.5, y: 0.5, dx: 0.48, dy: 0.44, r: 0.04, speed: 0.045, phase: 2.3, color: LAVA_GREEN },
+        { x: 0.5, y: 0.5, dx: 0.2, dy: 0.4, r: 0.035, speed: 0.055, phase: 4.7, color: LAVA_BLUE },
+        { x: 0.5, y: 0.5, dx: 0.4, dy: 0.46, r: 0.04, speed: 0.04, phase: 1.5, color: LAVA_TEAL },
+      ],
+    },
+    // One wide glow rising from the bottom edge, like a sun that isn't up yet
+    sunrise: {
+      circular: false,
+      blobs: [
+        { x: 0.5, y: 1.0, dx: 0.06, dy: 0.05, r: 0.24, speed: 0.05, phase: 0.0, color: LAVA_AMBER },
+        { x: 0.12, y: 1.06, dx: 0.06, dy: 0.05, r: 0.17, speed: 0.045, phase: 2.0, color: LAVA_YELLOW },
+        { x: 0.9, y: 1.05, dx: 0.06, dy: 0.05, r: 0.17, speed: 0.04, phase: 4.0, color: LAVA_YELLOW },
+        { x: 0.62, y: 0.72, dx: 0.05, dy: 0.1, r: 0.045, speed: 0.06, phase: 1.5, color: LAVA_AMBER },
+        { x: 0.3, y: 0.76, dx: 0.05, dy: 0.08, r: 0.03, speed: 0.055, phase: 3.6, color: LAVA_YELLOW },
+        { x: 0.85, y: 0.12, dx: 0.1, dy: 0.05, r: 0.1, speed: 0.035, phase: 0.6, color: LAVA_BLUE },
+        { x: 0.35, y: 0.02, dx: 0.1, dy: 0.05, r: 0.08, speed: 0.04, phase: 2.8, color: LAVA_BLUE },
+      ],
+    },
+  };
+  const LAVA_VERTEX_SHADER = `
+    attribute vec2 position;
+    void main() { gl_Position = vec4(position, 0.0, 1.0); }
+  `;
+  const LAVA_FRAGMENT_SHADER = `
+    precision highp float;
+    uniform vec2 resolution;
+    uniform float pixelRatio;
+    uniform float grainSeed;
+    uniform float time;
+    uniform vec3 blobs[${LAVA_BLOB_COUNT}]; // x, y, radius squared
+    uniform vec3 colors[${LAVA_BLOB_COUNT}];
+
+    float hash(vec2 p) {
+      vec3 q = fract(vec3(p.xyx) * 0.1031);
+      q += dot(q, q.yzx + 33.33);
+      return fract((q.x + q.y) * q.z);
+    }
+
+    // Bends space with slow, overlapping waves so round blobs bulge, pinch and grow arms
+    vec2 ooze(vec2 p) {
+      p += 0.050 * vec2(sin(p.y * 8.0 + time * 0.19), cos(p.x * 7.0 - time * 0.17));
+      p += 0.028 * vec2(sin(p.y * 15.0 - time * 0.27 + 1.7), cos(p.x * 14.0 + time * 0.23 + 4.1));
+      return p;
+    }
+
+    void main() {
+      vec2 point = vec2(gl_FragCoord.x, resolution.y - gl_FragCoord.y) / resolution.y;
+      vec2 bent = ooze(point);
+      float field = 0.0;
+      float total = 0.0;
+      vec3 tint = vec3(0.0);
+      for (int i = 0; i < ${LAVA_BLOB_COUNT}; i++) {
+        vec2 offset = bent - blobs[i].xy;
+        float pull = blobs[i].z / (dot(offset, offset) + 0.0004);
+        float weight = pull * sqrt(pull);
+        field += pull;
+        total += weight;
+        tint += colors[i] * weight;
+      }
+      tint /= total;
+
+      vec2 cell = floor(gl_FragCoord.xy / pixelRatio);
+      float grain = hash(cell + grainSeed * 61.7) + hash(cell * 1.7 + grainSeed * 23.1) - 1.0;
+
+      // A tight edge keeps the necks between merging blobs visible, like liquid
+      float body = smoothstep(0.86, 1.2, field + grain * 0.1);
+      // Lit from below, and kept dark enough for white text
+      float light = mix(0.30, 0.50, point.y) + 0.08 * smoothstep(1.4, 4.0, field);
+      vec3 color = mix(vec3(0.030, 0.030, 0.048) + tint * min(field, 1.0) * 0.05, tint * light, body);
+      color += grain * mix(0.028, 0.075, body);
+      gl_FragColor = vec4(color, 1.0);
+    }
+  `;
+
+  const MUSIC_VOLUME = 60; // SoundCloud volume, 0 to 100
+  const MUSIC_FADE_STEP_MS = 50;
+  const MUSIC_CROSSFADE_S = 2;
+  const MUSIC_PAUSE_FADE_S = 0.6;
+
+  const HOLD_DELAY_MS = 320;
+  const EDGE_FAST_FORWARD_RATIO = 0.18;
+  const FAST_FORWARD_MULTIPLIER = 2;
+  const MOVE_CANCEL_HOLD_PX = 12;
+  const SWIPE_HORIZONTAL_THRESHOLD_PX = 45;
+  const SWIPE_DOWN_THRESHOLD_PX = 80;
+  const TAP_PREV_RATIO = 0.32;
+
+  type SoundCloudWidget = {
+    bind(event: string, listener: () => void): void;
+    play(): void;
+    pause(): void;
+    seekTo(milliseconds: number): void;
+    setVolume(volume: number): void;
+  };
+  type SoundCloudApi = { Widget: (frame: HTMLIFrameElement) => SoundCloudWidget };
+  type MusicPlayer = {
+    frame: HTMLIFrameElement;
+    setAudible: (audible: boolean, fadeSeconds: number) => void;
+  };
+
+  let soundCloudApi: Promise<SoundCloudApi> | null = null;
+
+  // Fetched when a highlight with music opens, so other visitors never contact SoundCloud
+  function loadSoundCloudApi(): Promise<SoundCloudApi> {
+    soundCloudApi ??= new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://w.soundcloud.com/player/api.js";
+      script.onload = () => {
+        const api = (window as Window & { SC?: SoundCloudApi }).SC;
+        if (api) resolve(api);
+        else reject(new Error("SoundCloud player unavailable"));
+      };
+      script.onerror = () => {
+        soundCloudApi = null;
+        script.remove();
+        reject(new Error("SoundCloud player failed to load"));
+      };
+      document.head.appendChild(script);
+    });
+    return soundCloudApi;
+  }
+
+  function createMusicPlayer(music: StoryMusic, onError: () => void): MusicPlayer {
+    const frame = document.createElement("iframe");
+    const params = new URLSearchParams({
+      url: music.soundcloud,
+      auto_play: "false",
+      show_comments: "false",
+      color: "18181b",
+    });
+    frame.src = `https://w.soundcloud.com/player/?${params}`;
+    frame.title = `${music.title} on SoundCloud`;
+    frame.allow = "autoplay; encrypted-media";
+    frame.className = "absolute inset-0 size-full border-0 invert";
+
+    let widget: SoundCloudWidget | null = null;
+    let isAudible = false;
+    let volume = 0;
+    let hasStarted = false;
+    let fadeTimer: ReturnType<typeof globalThis.setInterval> | undefined;
+
+    function fade(seconds: number): void {
+      if (!widget) return;
+      const player = widget;
+      const target = isAudible ? MUSIC_VOLUME : 0;
+      const step = ((target - volume) * MUSIC_FADE_STEP_MS) / (seconds * 1000);
+      clearInterval(fadeTimer);
+      if (isAudible) player.play();
+      fadeTimer = setInterval(() => {
+        volume += step;
+        if (step === 0 || (step > 0 ? volume >= target : volume <= target)) {
+          volume = target;
+          clearInterval(fadeTimer);
+          if (!isAudible) player.pause();
+        }
+        player.setVolume(volume);
+      }, MUSIC_FADE_STEP_MS);
+    }
+
+    loadSoundCloudApi()
+      .then((api) => {
+        const player = api.Widget(frame);
+        player.bind("ready", () => {
+          widget = player;
+          player.setVolume(0);
+          if (isAudible) fade(MUSIC_CROSSFADE_S);
+        });
+        player.bind("playProgress", () => {
+          if (hasStarted) return;
+          // Buffering can outlast the first fade, so begin it when sound actually arrives
+          hasStarted = true;
+          volume = 0;
+          player.setVolume(0);
+          fade(MUSIC_CROSSFADE_S);
+        });
+        player.bind("finish", () => {
+          player.seekTo(0);
+          player.play();
+        });
+      })
+      .catch(onError);
+
+    return {
+      frame,
+      setAudible(audible, fadeSeconds) {
+        if (audible === isAudible) return;
+        isAudible = audible;
+        fade(fadeSeconds);
+      },
+    };
+  }
+
+  function initAboutStories(): void {
+    const root = document.getElementById("about-stories-root");
+    const dataEl = document.getElementById("about-stories-data");
+    const tray = document.getElementById("about-stories-tray");
+    const toggleBtn = document.getElementById("about-stories-toggle");
+    const toggleLabel = document.getElementById("about-stories-toggle-label");
+    const toggleIcon = document.getElementById("about-stories-toggle-icon");
+    const dialog = document.getElementById("about-stories-modal") as HTMLDialogElement | null;
+    const dialogShell = document.getElementById("story-dialog-shell");
+    const storyCard = document.getElementById("story-card");
+    const lavaCanvas = document.getElementById("story-lava") as HTMLCanvasElement | null;
+    const storyStage = document.getElementById("story-stage");
+    const progressRing = document.getElementById("story-progress-ring");
+    const headerIcon = document.getElementById("story-header-icon");
+    const headerTitle = document.getElementById("story-header-title");
+    const headerCounter = document.getElementById("story-header-counter");
+    const pausedBadge = document.getElementById("story-paused-badge");
+    const prevBtn = document.getElementById("story-prev-btn");
+    const nextBtn = document.getElementById("story-next-btn");
+    const pauseBtn = document.getElementById("story-pause-btn");
+    const pauseIcon = document.getElementById("story-icon-pause");
+    const playIcon = document.getElementById("story-icon-play");
+    const closeBtn = document.getElementById("story-close-btn");
+    const soundBtn = document.getElementById("story-sound-btn");
+    const musicDock = document.getElementById("story-music-dock");
+    const soundOnIcon = document.getElementById("story-icon-sound-on");
+    const soundOffIcon = document.getElementById("story-icon-sound-off");
+
+    if (
+      !root ||
+      !dataEl ||
+      !tray ||
+      !toggleBtn ||
+      !toggleLabel ||
+      !toggleIcon ||
+      !dialog ||
+      !dialogShell ||
+      !storyCard ||
+      !lavaCanvas ||
+      !storyStage ||
+      !progressRing ||
+      !headerIcon ||
+      !headerTitle ||
+      !headerCounter ||
+      !pausedBadge ||
+      !pauseBtn ||
+      !pauseIcon ||
+      !playIcon ||
+      !closeBtn ||
+      !soundBtn ||
+      !musicDock ||
+      !soundOnIcon ||
+      !soundOffIcon
+    ) {
+      return;
+    }
+
+    let stories: StoryHighlight[] = [];
+    try {
+      const parsed: unknown = JSON.parse(dataEl.textContent ?? "[]");
+      if (Array.isArray(parsed)) {
+        stories = parsed as StoryHighlight[];
+      }
+    } catch {
+      return;
+    }
+
+    if (stories.length === 0) return;
+
+    const defaultPhotoDuration =
+      Number(root.getAttribute("data-default-photo-duration")) || 10000;
+    const defaultCardDuration =
+      Number(root.getAttribute("data-default-card-duration")) || 12000;
+
+    const triggers = Array.from(
+      root.querySelectorAll(".story-trigger"),
+    ) as HTMLButtonElement[];
+    const seenIds: Set<string> = new Set();
+
+    function applySeenState(): void {
+      triggers.forEach((btn) => {
+        const id = btn.getAttribute("data-highlight-id");
+        if (id && seenIds.has(id)) {
+          btn.setAttribute("data-seen", "true");
+        }
+      });
+    }
+
+    function markSeen(id: string): void {
+      if (seenIds.has(id)) return;
+      seenIds.add(id);
+      applySeenState();
+    }
+
+    // Expand / collapse tray
+    let trayOpen = false;
+    function setTrayOpen(open: boolean): void {
+      trayOpen = open;
+      tray!.setAttribute("data-open", open ? "true" : "false");
+      tray!.setAttribute("aria-hidden", open ? "false" : "true");
+      if (open) {
+        tray!.removeAttribute("inert");
+      } else {
+        tray!.setAttribute("inert", "");
+      }
+      toggleBtn!.setAttribute("aria-expanded", open ? "true" : "false");
+      toggleLabel!.textContent = open ? "See less about me" : "Read more about me";
+      toggleIcon!.classList.toggle("rotate-180", open);
+    }
+
+    toggleBtn.addEventListener("click", () => {
+      setTrayOpen(!trayOpen);
+    });
+
+    // Story sheet state
+    let activeHighlightIndex = 0;
+    let activeSlideIndex = 0;
+    let elapsedMs = 0;
+    let durationMs = defaultPhotoDuration;
+    let lastTimestamp: number | null = null;
+    let rafId: number | null = null;
+    let manualPaused = false;
+    let holdPaused = false;
+    let fastForward = false;
+    let ringFills: SVGPathElement[] = [];
+    let ringSegmentLength = 0;
+    let holdTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
+    let wasHolding = false;
+    let activePointerId: number | null = null;
+    let pointerStartX = 0;
+    let pointerStartY = 0;
+    let previousBodyOverflow = "";
+    let activeVideo: HTMLVideoElement | null = null;
+
+    function clearActiveVideo(): void {
+      if (activeVideo) {
+        activeVideo.pause();
+        activeVideo = null;
+      }
+    }
+
+    function isPaused(): boolean {
+      return manualPaused || holdPaused;
+    }
+
+    let soundOn = false;
+    const musicPlayers: Map<string, MusicPlayer> = new Map();
+
+    function syncSoundIcon(): void {
+      soundBtn!.setAttribute("aria-label", soundOn ? "Mute music" : "Play music");
+      soundOnIcon!.classList.toggle("hidden", !soundOn);
+      soundOffIcon!.classList.toggle("hidden", soundOn);
+    }
+
+    function syncMusic(): void {
+      const music = stories[activeHighlightIndex]?.music;
+      soundBtn!.classList.toggle("hidden", !music);
+      soundBtn!.classList.toggle("grid", Boolean(music));
+      musicDock!.classList.toggle("invisible", !music || !soundOn);
+      syncSoundIcon();
+
+      const canPlay =
+        soundOn && dialog!.open && !isPaused() && document.visibilityState === "visible";
+      const playingUrl = canPlay ? music?.soundcloud : undefined;
+
+      if (music && dialog!.open && !musicPlayers.has(music.soundcloud)) {
+        const player = createMusicPlayer(music, () => {
+          // Stories work without music; the next slide or tap tries again
+          player.frame.remove();
+          musicPlayers.delete(music.soundcloud);
+          soundOn = false;
+          syncSoundIcon();
+        });
+        musicPlayers.set(music.soundcloud, player);
+        musicDock!.appendChild(player.frame);
+      }
+
+      musicPlayers.forEach((player, url) => {
+        player.frame.classList.toggle("invisible", url !== music?.soundcloud || !soundOn);
+        player.setAudible(url === playingUrl, canPlay ? MUSIC_CROSSFADE_S : MUSIC_PAUSE_FADE_S);
+      });
+    }
+
+    function closeSheet(): void {
+      dialog!.close();
+      // The close event can arrive a second late, so fade the music right away
+      syncMusic();
+    }
+
+    function syncPauseUI(): void {
+      syncMusic();
+      if (fastForward) {
+        pausedBadge!.textContent = "2×";
+        pausedBadge!.classList.remove("hidden");
+      } else if (isPaused()) {
+        pausedBadge!.textContent = "Paused";
+        pausedBadge!.classList.remove("hidden");
+      } else {
+        pausedBadge!.classList.add("hidden");
+      }
+      if (activeVideo) {
+        activeVideo.playbackRate = fastForward ? FAST_FORWARD_MULTIPLIER : 1;
+        if (!fastForward && isPaused()) {
+          activeVideo.pause();
+        } else {
+          activeVideo.play().catch(() => {
+            // Ignore autoplay restriction errors
+          });
+        }
+      }
+      pauseBtn!.setAttribute("aria-pressed", manualPaused ? "true" : "false");
+      pauseBtn!.setAttribute("aria-label", manualPaused ? "Resume story" : "Pause story");
+      pauseIcon!.classList.toggle("hidden", manualPaused);
+      playIcon!.classList.toggle("hidden", !manualPaused);
+    }
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let lavaScene: StoryLava | null = null;
+    let lavaStart = 0;
+    let lavaLastDraw = 0;
+
+    function createLavaRenderer(canvas: HTMLCanvasElement): ((elapsed: number, scene: StoryLava) => void) | null {
+      const gl = canvas.getContext("webgl", { alpha: false, antialias: false });
+      const program = gl?.createProgram();
+      if (!gl || !program) return null;
+
+      for (const [type, source] of [
+        [gl.VERTEX_SHADER, LAVA_VERTEX_SHADER],
+        [gl.FRAGMENT_SHADER, LAVA_FRAGMENT_SHADER],
+      ] as const) {
+        const shader = gl.createShader(type);
+        if (!shader) return null;
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        gl.attachShader(program, shader);
+      }
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+      gl.useProgram(program);
+
+      // One oversized triangle covers the whole canvas
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const position = gl.getAttribLocation(program, "position");
+      gl.enableVertexAttribArray(position);
+      gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+
+      const uniform = (name: string) => gl.getUniformLocation(program, name);
+      const resolution = uniform("resolution");
+      const pixelRatioUniform = uniform("pixelRatio");
+      const grainSeed = uniform("grainSeed");
+      const timeUniform = uniform("time");
+      const blobsUniform = uniform("blobs");
+      const colorsUniform = uniform("colors");
+
+      return (elapsed, scene) => {
+        const { blobs, circular } = LAVA_SCENES[scene];
+        const { clientWidth, clientHeight } = canvas;
+        if (!clientWidth || !clientHeight) return;
+        const pixelRatio = Math.min(window.devicePixelRatio || 1, LAVA_MAX_PIXEL_RATIO);
+        const width = Math.round(clientWidth * pixelRatio);
+        const height = Math.round(clientHeight * pixelRatio);
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+          gl.viewport(0, 0, width, height);
+        }
+
+        const time = reducedMotion.matches ? 0 : elapsed / 1000;
+        const aspect = width / height;
+        gl.uniform2f(resolution, width, height);
+        gl.uniform1f(pixelRatioUniform, pixelRatio);
+        gl.uniform1f(timeUniform, time * LAVA_TEMPO);
+        // Fresh grain 8 times a second, like film
+        gl.uniform1f(grainSeed, Math.floor(time * 8) % 97);
+        gl.uniform3fv(colorsUniform, blobs.flatMap((blob) => blob.color));
+        gl.uniform3fv(
+          blobsUniform,
+          blobs.flatMap(({ x, y, dx, dy, r, speed, phase }) => {
+            const angle = time * speed * LAVA_TEMPO + phase;
+            const sway = circular ? Math.cos(angle) : Math.sin(angle * 0.7 + phase);
+            return [(x + dx * sway) * aspect, y + dy * Math.sin(angle), r * r];
+          }),
+        );
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      };
+    }
+
+    const renderLava = createLavaRenderer(lavaCanvas);
+
+    function drawLava(timestamp: number): void {
+      lavaLastDraw = timestamp;
+      if (lavaScene) renderLava?.(timestamp - lavaStart, lavaScene);
+    }
+
+    // One ring segment per slide, filling in turn
+    function renderProgressRing(slideCount: number): void {
+      const span = RING_LENGTH / slideCount;
+      const gap = slideCount > 1 ? RING_GAP : 0;
+      ringSegmentLength = span - gap;
+      ringFills = [];
+      progressRing!.textContent = "";
+
+      for (let i = 0; i < slideCount; i += 1) {
+        const createSegment = (stroke: string, length: number): SVGPathElement => {
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("d", RING_PATH);
+          path.setAttribute("pathLength", String(RING_LENGTH));
+          path.setAttribute("stroke", stroke);
+          path.setAttribute("stroke-width", "3");
+          path.setAttribute("stroke-dasharray", `${length} ${RING_LENGTH * 2}`);
+          path.setAttribute("stroke-dashoffset", String(-(i * span + gap / 2)));
+          progressRing!.appendChild(path);
+          return path;
+        };
+        createSegment("rgb(255 255 255 / 0.25)", ringSegmentLength);
+        ringFills.push(createSegment("#fff", 0));
+      }
+    }
+
+    function syncProgressRing(): void {
+      const activeRatio = Math.min(1, Math.max(0, elapsedMs / durationMs));
+      ringFills.forEach((fill, idx) => {
+        const ratio = idx < activeSlideIndex ? 1 : idx === activeSlideIndex ? activeRatio : 0;
+        fill.setAttribute("stroke-dasharray", `${ringSegmentLength * ratio} ${RING_LENGTH * 2}`);
+      });
+    }
+
+    function renderHeaderIcon(index: number): void {
+      headerIcon!.textContent = "";
+      const sourceIcon = triggers[index]?.querySelector("svg");
+      if (!sourceIcon) return;
+      const clone = sourceIcon.cloneNode(true) as SVGElement;
+      clone.setAttribute("class", "size-5 text-white");
+      clone.setAttribute("aria-hidden", "true");
+      headerIcon!.appendChild(clone);
+    }
+
+    function createAnswerNode(answer: StoryAnswer, variant: "card" | "media"): HTMLElement {
+      if (Array.isArray(answer)) {
+        const list = document.createElement("ul");
+        list.className =
+          variant === "card"
+            ? "flex flex-col gap-2.5 text-base sm:text-lg font-semibold tracking-tight leading-snug text-white"
+            : "flex flex-col gap-1.5 text-base sm:text-lg font-semibold tracking-tight leading-snug text-white";
+
+        answer.forEach((line) => {
+          const li = document.createElement("li");
+          li.className = "flex items-start gap-2.5";
+
+          const marker = document.createElement("span");
+          marker.className = "mt-2 size-1.5 shrink-0 bg-white/70";
+          marker.setAttribute("aria-hidden", "true");
+          li.appendChild(marker);
+
+          const text = document.createElement("span");
+          text.textContent = line;
+          li.appendChild(text);
+
+          list.appendChild(li);
+        });
+
+        return list;
+      }
+
+      const heading = document.createElement("h3");
+      heading.className =
+        variant === "card"
+          ? "text-2xl sm:text-[1.85rem] font-semibold tracking-tight leading-[1.25] text-white"
+          : "text-xl sm:text-2xl font-semibold tracking-tight leading-snug text-white";
+      heading.textContent = answer;
+      return heading;
+    }
+
+    function renderSlide(): void {
+      const highlight = stories[activeHighlightIndex];
+      if (!highlight) return;
+      const slide = highlight.slides[activeSlideIndex];
+      if (!slide) return;
+
+      clearActiveVideo();
+      markSeen(highlight.id);
+
+      durationMs =
+        slide.durationMs ??
+        (slide.type === "photo" || slide.type === "video"
+          ? defaultPhotoDuration
+          : defaultCardDuration);
+      elapsedMs = 0;
+      lastTimestamp = null;
+
+      headerTitle!.textContent = highlight.label;
+      headerCounter!.textContent = `Slide ${activeSlideIndex + 1} of ${highlight.slides.length}`;
+      renderHeaderIcon(activeHighlightIndex);
+      renderProgressRing(highlight.slides.length);
+      syncProgressRing();
+      syncPauseUI();
+
+      storyStage!.textContent = "";
+      // Each slide opens on its own composition, then drifts from there
+      lavaScene = slide.type === "card" ? slide.lava : null;
+      lavaStart = performance.now();
+      drawLava(lavaStart);
+
+      if (slide.type === "photo") {
+        const wrapper = document.createElement("div");
+        wrapper.className = "relative size-full bg-zinc-950";
+
+        const img = document.createElement("img");
+        img.src = slide.image;
+        img.alt = slide.alt;
+        if (slide.fit === "contain") {
+          const backdrop = document.createElement("img");
+          backdrop.src = slide.image;
+          backdrop.alt = "";
+          backdrop.draggable = false;
+          backdrop.referrerPolicy = "no-referrer";
+          backdrop.className =
+            "absolute inset-0 size-full object-cover scale-110 blur-2xl brightness-50 pointer-events-none";
+          wrapper.classList.add("overflow-hidden");
+          wrapper.appendChild(backdrop);
+          img.className = "relative size-full object-contain";
+        } else {
+          img.className = "size-full object-cover";
+        }
+        if (slide.imagePosition) img.style.objectPosition = slide.imagePosition;
+        img.draggable = false;
+        img.referrerPolicy = "no-referrer";
+        wrapper.appendChild(img);
+
+        if (slide.question || slide.answer) {
+          const scrim = document.createElement("div");
+          scrim.className =
+            "absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-black/95 via-black/65 to-transparent pointer-events-none";
+          wrapper.appendChild(scrim);
+
+          const textBox = document.createElement("div");
+          textBox.className = "absolute inset-x-0 bottom-0 p-7 sm:p-9 pb-10 flex flex-col gap-2.5";
+
+          if (slide.question) {
+            const question = document.createElement("p");
+            question.className = "text-sm sm:text-base font-normal leading-snug text-white/75";
+            question.textContent = slide.question;
+            textBox.appendChild(question);
+          }
+
+          if (slide.answer) {
+            textBox.appendChild(createAnswerNode(slide.answer, "media"));
+          }
+
+          wrapper.appendChild(textBox);
+        }
+
+        storyStage!.appendChild(wrapper);
+        return;
+      }
+
+      if (slide.type === "video") {
+        const wrapper = document.createElement("div");
+        wrapper.className = "relative size-full bg-zinc-950";
+
+        const video = document.createElement("video");
+        video.src = slide.src;
+        if (slide.poster) {
+          video.poster = slide.poster;
+        }
+        video.className = "size-full object-cover";
+        video.muted = true;
+        video.playsInline = true;
+        video.autoplay = true;
+        video.setAttribute("aria-label", slide.alt);
+        video.addEventListener("loadedmetadata", () => {
+          if (
+            activeVideo === video &&
+            !slide.durationMs &&
+            Number.isFinite(video.duration) &&
+            video.duration > 0
+          ) {
+            durationMs = Math.max(1000, video.duration * 1000);
+          }
+        });
+        wrapper.appendChild(video);
+        activeVideo = video;
+        syncPauseUI();
+
+        if (slide.question || slide.answer) {
+          const scrim = document.createElement("div");
+          scrim.className =
+            "absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-black/95 via-black/65 to-transparent pointer-events-none";
+          wrapper.appendChild(scrim);
+
+          const textBox = document.createElement("div");
+          textBox.className = "absolute inset-x-0 bottom-0 p-7 sm:p-9 pb-10 flex flex-col gap-2.5";
+
+          if (slide.question) {
+            const question = document.createElement("p");
+            question.className = "text-sm sm:text-base font-normal leading-snug text-white/75";
+            question.textContent = slide.question;
+            textBox.appendChild(question);
+          }
+
+          if (slide.answer) {
+            textBox.appendChild(createAnswerNode(slide.answer, "media"));
+          }
+
+          wrapper.appendChild(textBox);
+        }
+
+        storyStage!.appendChild(wrapper);
+        return;
+      }
+
+      if (slide.type === "gallery") {
+        const wrapper = document.createElement("div");
+        wrapper.className = "flex flex-col size-full bg-zinc-950 pt-[88px]";
+
+        const canvas = document.createElement("div");
+        const count = slide.images.length;
+        let gridLayout = "grid-cols-2 auto-rows-fr";
+        if (count === 1) {
+          gridLayout = "grid-cols-1 grid-rows-1";
+        } else if (count === 2 || count === 3 || count === 4) {
+          gridLayout =
+            count === 2 ? "grid-cols-12 grid-rows-1" : "grid-cols-12 grid-rows-2";
+        } else if (count === 5) {
+          gridLayout = "grid-cols-6 grid-rows-2";
+        } else if (count === 6) {
+          gridLayout = "grid-cols-3 grid-rows-2";
+        }
+        canvas.className = `flex-1 min-h-0 grid gap-1.5 p-2.5 bg-zinc-950 ${gridLayout}`;
+
+        slide.images.forEach((item, imgIndex) => {
+          const tile = document.createElement("div");
+          let spanClass = "";
+          if (count === 2) {
+            spanClass = imgIndex === 0 ? " col-span-7" : " col-span-5";
+          } else if (count === 3) {
+            spanClass =
+              imgIndex === 0
+                ? " col-span-7 row-span-2"
+                : " col-span-5 row-span-1";
+          } else if (count === 4) {
+            spanClass =
+              imgIndex === 0 || imgIndex === 3
+                ? " col-span-7 row-span-1"
+                : " col-span-5 row-span-1";
+          } else if (count === 5) {
+            spanClass = imgIndex < 2 ? " col-span-3" : " col-span-2";
+          }
+          tile.className = `relative rounded-none overflow-hidden bg-zinc-900 border border-white/10${spanClass}`;
+
+          if (!item.src) {
+            const fallback = document.createElement("div");
+            fallback.className =
+              "size-full flex items-center justify-center bg-zinc-900 text-zinc-300 text-sm font-medium px-3 text-center";
+            fallback.textContent = item.label ?? item.alt;
+            tile.appendChild(fallback);
+            canvas.appendChild(tile);
+            return;
+          }
+
+          const img = document.createElement("img");
+          img.src = item.src;
+          img.alt = item.alt;
+          img.className = "size-full object-cover object-[50%_20%]";
+          img.decoding = "async";
+          img.draggable = false;
+          img.referrerPolicy = "no-referrer";
+          img.addEventListener("error", () => {
+            img.remove();
+            const fallback = document.createElement("div");
+            fallback.className =
+              "size-full flex items-center justify-center bg-zinc-900 text-zinc-400 text-sm font-medium px-3 text-center";
+            fallback.textContent = item.label ?? item.alt;
+            tile.appendChild(fallback);
+          });
+          tile.appendChild(img);
+
+          if (item.label) {
+            const label = document.createElement("span");
+            label.className =
+              "absolute bottom-2 left-2 bg-black/75 px-2 py-0.5 text-[11px] font-medium text-white/90 pointer-events-none";
+            label.textContent = item.label;
+            tile.appendChild(label);
+          }
+
+          canvas.appendChild(tile);
+        });
+
+        wrapper.appendChild(canvas);
+
+        const textBox = document.createElement("div");
+        textBox.className =
+          "shrink-0 px-7 sm:px-9 py-7 bg-zinc-950 border-t border-white/10 flex flex-col gap-2.5";
+
+        const question = document.createElement("p");
+        question.className = "text-sm sm:text-base font-normal leading-snug text-zinc-400";
+        question.textContent = slide.question;
+        textBox.appendChild(question);
+
+        textBox.appendChild(createAnswerNode(slide.answer, "media"));
+
+        wrapper.appendChild(textBox);
+        storyStage!.appendChild(wrapper);
+        return;
+      }
+
+      const card = document.createElement("div");
+      card.className =
+        "relative size-full flex flex-col justify-center px-8 sm:px-10 pt-24 pb-10 overflow-y-auto";
+
+      const content = document.createElement("div");
+      content.className = "flex flex-col gap-4 my-auto";
+
+      const question = document.createElement("p");
+      question.className = "text-base sm:text-lg font-normal leading-snug text-white/85";
+      question.textContent = slide.question;
+      content.appendChild(question);
+
+      content.appendChild(createAnswerNode(slide.answer, "card"));
+
+      card.appendChild(content);
+      storyStage!.appendChild(card);
+    }
+
+    function stopLoop(): void {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      lastTimestamp = null;
+    }
+
+    function clearHoldTimer(): void {
+      if (holdTimer !== null) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+    }
+
+    function tick(timestamp: number): void {
+      if (!dialog!.open) {
+        stopLoop();
+        return;
+      }
+
+      if (lavaScene && !reducedMotion.matches && timestamp - lavaLastDraw >= LAVA_FRAME_MS) {
+        drawLava(timestamp);
+      }
+
+      if (lastTimestamp === null) {
+        lastTimestamp = timestamp;
+      } else if (document.visibilityState === "visible" && (fastForward || !isPaused())) {
+        const delta = Math.max(0, timestamp - lastTimestamp);
+        const speed = fastForward ? FAST_FORWARD_MULTIPLIER : 1;
+        elapsedMs += delta * speed;
+        if (elapsedMs >= durationMs) {
+          const isLastSlide =
+            activeHighlightIndex === stories.length - 1 &&
+            activeSlideIndex === stories[activeHighlightIndex].slides.length - 1;
+          if (isLastSlide) {
+            // Rest on the final slide instead of closing the sheet on the reader
+            elapsedMs = durationMs;
+            manualPaused = true;
+            syncPauseUI();
+          } else {
+            goNextSlide();
+          }
+          syncProgressRing();
+          if (!dialog!.open) return;
+          lastTimestamp = timestamp;
+          rafId = requestAnimationFrame(tick);
+          return;
+        }
+        syncProgressRing();
+      }
+
+      lastTimestamp = timestamp;
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function startLoop(): void {
+      stopLoop();
+      rafId = requestAnimationFrame(tick);
+    }
+
+    const preloadedHighlights: Set<number> = new Set();
+
+    function preloadHighlightImages(highlightIndex: number): void {
+      if (preloadedHighlights.has(highlightIndex)) return;
+      preloadedHighlights.add(highlightIndex);
+      const highlight = stories[highlightIndex];
+      if (!highlight) return;
+
+      highlight.slides.forEach((slide) => {
+        if (slide.type === "photo") {
+          const pre = new Image();
+          pre.referrerPolicy = "no-referrer";
+          pre.src = slide.image;
+        } else if (slide.type === "gallery") {
+          slide.images.forEach((item) => {
+            if (!item.src) return;
+            const pre = new Image();
+            pre.referrerPolicy = "no-referrer";
+            pre.src = item.src;
+          });
+        }
+      });
+    }
+
+    function openHighlight(highlightIndex: number, slideIndex = 0): void {
+      if (highlightIndex < 0 || highlightIndex >= stories.length) return;
+      preloadHighlightImages(highlightIndex);
+      activeHighlightIndex = highlightIndex;
+      activeSlideIndex = Math.max(
+        0,
+        Math.min(slideIndex, stories[highlightIndex].slides.length - 1),
+      );
+      manualPaused = false;
+      holdPaused = false;
+      fastForward = false;
+      wasHolding = false;
+
+      if (!dialog!.open) {
+        previousBodyOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        dialog!.showModal();
+      }
+
+      renderSlide();
+      startLoop();
+    }
+
+    function goNextSlide(): void {
+      const currentHighlight = stories[activeHighlightIndex];
+      if (!currentHighlight) return;
+
+      if (activeSlideIndex < currentHighlight.slides.length - 1) {
+        activeSlideIndex += 1;
+        renderSlide();
+        return;
+      }
+
+      if (activeHighlightIndex < stories.length - 1) {
+        activeHighlightIndex += 1;
+        activeSlideIndex = 0;
+        renderSlide();
+        return;
+      }
+
+      closeSheet();
+    }
+
+    function goPrevSlide(): void {
+      if (activeSlideIndex > 0) {
+        activeSlideIndex -= 1;
+        renderSlide();
+        return;
+      }
+
+      if (activeHighlightIndex > 0) {
+        activeHighlightIndex -= 1;
+        activeSlideIndex = stories[activeHighlightIndex].slides.length - 1;
+        renderSlide();
+        return;
+      }
+
+      elapsedMs = 0;
+      lastTimestamp = null;
+      syncProgressRing();
+    }
+
+    function toggleManualPause(): void {
+      manualPaused = !manualPaused;
+      if (!manualPaused && elapsedMs >= durationMs) {
+        // Replay the final slide after it came to rest
+        elapsedMs = 0;
+      }
+      lastTimestamp = null;
+      syncPauseUI();
+    }
+
+    function goNextHighlight(): void {
+      if (activeHighlightIndex < stories.length - 1) {
+        activeHighlightIndex += 1;
+        activeSlideIndex = 0;
+        renderSlide();
+        return;
+      }
+
+      closeSheet();
+    }
+
+    function goPrevHighlight(): void {
+      if (activeHighlightIndex > 0) {
+        activeHighlightIndex -= 1;
+        activeSlideIndex = 0;
+        renderSlide();
+        return;
+      }
+
+      elapsedMs = 0;
+      lastTimestamp = null;
+      syncProgressRing();
+    }
+
+    // Bind circle triggers
+    triggers.forEach((trigger) => {
+      trigger.addEventListener("click", () => {
+        const indexAttr = trigger.getAttribute("data-highlight-index");
+        const index = Number(indexAttr);
+        if (Number.isInteger(index)) {
+          openHighlight(index, 0);
+        }
+      });
+    });
+
+    // Sheet controls
+    prevBtn?.addEventListener("click", (event) => {
+      event.stopPropagation();
+      goPrevSlide();
+    });
+
+    nextBtn?.addEventListener("click", (event) => {
+      event.stopPropagation();
+      goNextSlide();
+    });
+
+    pauseBtn.addEventListener("click", () => {
+      toggleManualPause();
+    });
+
+    soundBtn.addEventListener("click", () => {
+      soundOn = !soundOn;
+      syncMusic();
+    });
+
+    closeBtn.addEventListener("click", () => {
+      closeSheet();
+    });
+
+    dialogShell.addEventListener("click", (event) => {
+      if (event.target === dialogShell || event.target === dialog) {
+        closeSheet();
+      }
+    });
+
+    function resetPointerState(): void {
+      activePointerId = null;
+      clearHoldTimer();
+      if (holdPaused || fastForward || wasHolding) {
+        holdPaused = false;
+        fastForward = false;
+        wasHolding = false;
+        lastTimestamp = null;
+        syncPauseUI();
+      }
+    }
+
+    // Pointer & touch gestures on story sheet
+    storyCard.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+    });
+
+    storyCard.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (event.target instanceof Element && event.target.closest("button")) {
+        return;
+      }
+      if (activePointerId !== null) return;
+
+      activePointerId = event.pointerId;
+      pointerStartX = event.clientX;
+      pointerStartY = event.clientY;
+      wasHolding = false;
+
+      const rect = storyCard.getBoundingClientRect();
+      const relativeRatio = (event.clientX - rect.left) / rect.width;
+      const isEdge =
+        relativeRatio <= EDGE_FAST_FORWARD_RATIO ||
+        relativeRatio >= 1 - EDGE_FAST_FORWARD_RATIO;
+
+      clearHoldTimer();
+      holdTimer = setTimeout(() => {
+        if (isEdge) {
+          fastForward = true;
+        } else {
+          holdPaused = true;
+        }
+        wasHolding = true;
+        lastTimestamp = null;
+        syncPauseUI();
+      }, HOLD_DELAY_MS);
+    });
+
+    window.addEventListener("pointermove", (event) => {
+      if (activePointerId !== event.pointerId || wasHolding) return;
+      const distance = Math.hypot(
+        event.clientX - pointerStartX,
+        event.clientY - pointerStartY,
+      );
+      if (distance > MOVE_CANCEL_HOLD_PX) {
+        clearHoldTimer();
+      }
+    });
+
+    window.addEventListener("pointerup", (event) => {
+      if (activePointerId !== event.pointerId) return;
+      activePointerId = null;
+      clearHoldTimer();
+
+      const dx = event.clientX - pointerStartX;
+      const dy = event.clientY - pointerStartY;
+
+      if (wasHolding) {
+        holdPaused = false;
+        fastForward = false;
+        wasHolding = false;
+        lastTimestamp = null;
+        syncPauseUI();
+        return;
+      }
+
+      if (dy > SWIPE_DOWN_THRESHOLD_PX && Math.abs(dy) > Math.abs(dx)) {
+        closeSheet();
+        return;
+      }
+
+      if (Math.abs(dx) > SWIPE_HORIZONTAL_THRESHOLD_PX && Math.abs(dx) > Math.abs(dy)) {
+        if (dx < 0) {
+          goNextHighlight();
+        } else {
+          goPrevHighlight();
+        }
+        return;
+      }
+
+      const rect = storyCard.getBoundingClientRect();
+      const relativeX = event.clientX - rect.left;
+      if (relativeX < rect.width * TAP_PREV_RATIO) {
+        goPrevSlide();
+      } else {
+        goNextSlide();
+      }
+    });
+
+    window.addEventListener("pointercancel", (event) => {
+      if (activePointerId !== event.pointerId) return;
+      resetPointerState();
+    });
+
+    window.addEventListener("blur", () => {
+      resetPointerState();
+    });
+
+    // Keyboard shortcuts when sheet is open
+    document.addEventListener("keydown", (event) => {
+      if (!dialog.open) return;
+
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        goNextSlide();
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        goPrevSlide();
+      } else if (event.key === " " && event.target !== soundBtn) {
+        event.preventDefault();
+        toggleManualPause();
+      }
+    });
+
+    // Clean up on close
+    dialog.addEventListener("close", () => {
+      clearActiveVideo();
+      stopLoop();
+      clearHoldTimer();
+      activePointerId = null;
+      manualPaused = false;
+      holdPaused = false;
+      fastForward = false;
+      wasHolding = false;
+      document.body.style.overflow = previousBodyOverflow;
+      syncPauseUI();
+    });
+
+    // Prevent timer jumps after switching tabs
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        lastTimestamp = null;
+      }
+      syncMusic();
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", initAboutStories);
+</script>

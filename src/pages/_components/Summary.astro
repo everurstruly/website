@@ -1,7 +1,8 @@
 ---
-import { ExternalLink, Github, Linkedin, Send } from "lucide-astro";
+import { Github, Linkedin, Send } from "lucide-astro";
 import { socialLinks } from "../seo";
 import { person } from "../index.astro";
+import AboutStories from "./AboutStories.astro";
 ---
 
 <section id="summary" class="pt-14 lg:pt-14 pb-8 reveal-up">
@@ -35,15 +36,9 @@ import { person } from "../index.astro";
         })
       }
     </div>
-
-    <a
-      href="https://linkedin.com/in/everurstruly"
-      class="flex items-center justify-center px-0 gap-x-2 mt-8 text-base min-[420px]:mx-auto w-fit text-blue-600 mastermind_jumpscare"
-    >
-      Read more about me
-      <ExternalLink class="size-4" />
-    </a>
   </div>
+
+  <AboutStories />
 </section>
 
 <style>
